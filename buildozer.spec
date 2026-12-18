@@ -1,7 +1,7 @@
 [app]
-title = Kasir Terminal
-package.name = kasirterminal
-package.domain = org.kampus
+title = Analisis Matriks Farsya
+package.name = analisismatriksfarsya
+package.domain = org.matriksfarsya
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
 version = 1.0
