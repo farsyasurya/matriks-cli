@@ -1,5 +1,7 @@
-"""Sistem Kasir Sederhana (Terminal) - versi Android (Kivy).
-Konsep: algoritma, percabangan, perulangan, array (list)."""
+"""Aplikasi Analisis Nilai Matriks / Array (CLI) - versi Android (Kivy).
+Konsep: array 2 dimensi, percabangan, perulangan, validasi input."""
+import math
+
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.text import LabelBase
@@ -15,117 +17,159 @@ if MONO:
     LabelBase.register(name="Mono", fn_regular=MONO)
 FONT = "Mono" if MONO else "Roboto"
 
-
-def rp(n):
-    return "Rp" + f"{int(n):,}".replace(",", ".")
+MIN_UKURAN, MAX_UKURAN = 1, 5
 
 
-class Kasir:
+def fmt(x):
+    """Bilangan bulat tampil tanpa desimal, selain itu 2 desimal."""
+    return str(int(x)) if float(x).is_integer() else f"{x:.2f}"
+
+
+def parse_angka(teks):
+    """Ubah teks jadi angka; kembalikan None bila tidak valid."""
+    try:
+        v = float(teks.replace(",", "."))
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
+
+
+class Analisis:
     """Logika program (state machine), terpisah dari tampilan."""
 
     def __init__(self, tulis):
         self.tulis = tulis
-        self.keranjang = []          # array: [nama, harga, qty]
-        self.state = "MENU"
-        self.tmp = {}
-        self.menu()
+        self.mulai()
+
+    # ---------- input matriks ----------
+    def mulai(self):
+        self.matriks = []            # array 2 dimensi
+        self.baris = self.kolom = 0
+        self.i = self.j = 0
+        self.state = "BARIS"
+        self.tulis("\n=== APLIKASI ANALISIS NILAI MATRIK / ARRAY (CLI) ===\n"
+                   f"Masukkan jumlah baris ({MIN_UKURAN}-{MAX_UKURAN}): ")
+
+    def minta_elemen(self):
+        self.tulis(f"Input elemen [{self.i}][{self.j}]: ")
+
+    # ---------- hitungan ----------
+    def semua(self):
+        hasil = []
+        for baris in self.matriks:        # perulangan
+            for v in baris:
+                hasil.append(v)
+        return hasil
+
+    def tampil_matriks(self):
+        data = [[fmt(v) for v in b] for b in self.matriks]
+        lebar = max(len(c) for b in data for c in b)
+        s = "Matriks:\n"
+        for b in data:
+            s += "[ " + " ".join(c.rjust(lebar) for c in b) + " ]\n"
+        return s
+
+    def ringkasan(self):
+        d = self.semua()
+        total = sum(d)
+        return (f"Total = {fmt(total)} | Rata-rata = {total / len(d):.2f} | "
+                f"Nilai Maksimum = {fmt(max(d))} | Nilai Minimum = {fmt(min(d))}\n")
+
+    def per_baris_kolom(self):
+        s = ""
+        for i, b in enumerate(self.matriks):
+            s += f"Jumlah baris {i}: {fmt(sum(b))}\n"
+        for j in range(self.kolom):
+            s += f"Jumlah kolom {j}: {fmt(sum(b[j] for b in self.matriks))}\n"
+        return s
+
+    def transpose(self):
+        t = [[self.matriks[i][j] for i in range(self.baris)]
+             for j in range(self.kolom)]
+        data = [[fmt(v) for v in b] for b in t]
+        lebar = max(len(c) for b in data for c in b)
+        s = "Transpose:\n"
+        for b in data:
+            s += "[ " + " ".join(c.rjust(lebar) for c in b) + " ]\n"
+        return s
 
     def menu(self):
         self.state = "MENU"
-        self.tulis(
-            "\n=== SISTEM KASIR SEDERHANA (TERMINAL) ===\n"
-            "1. Tambah Item (Nama, Harga, Qty)\n"
-            "2. Tampilkan Daftar Belanja & Total\n"
-            "3. Proses Pembayaran & Cetak Struk\n"
-            "4. Keluar\n"
-            "Pilih menu [1-4]: "
-        )
+        self.tulis("\n--- MENU ---\n"
+                   "1. Tampilkan Matriks\n"
+                   "2. Total, Rata-rata, Maks & Min\n"
+                   "3. Jumlah per Baris & Kolom\n"
+                   "4. Transpose Matriks\n"
+                   "5. Input Matriks Baru\n"
+                   "6. Keluar\n"
+                   "Pilih menu [1-6]: ")
 
-    def total(self):
-        t = 0
-        for _, harga, qty in self.keranjang:   # perulangan
-            t += harga * qty
-        return t
-
-    def daftar(self):
-        s = "No | Item".ljust(18) + "| Qty | Harga".ljust(14) + "| Subtotal\n"
-        for i, (nama, harga, qty) in enumerate(self.keranjang, 1):
-            s += f"{i} | {nama[:12]}".ljust(18) + f"| {qty}".ljust(6) \
-                 + f"| {rp(harga)}".ljust(12) + f"| {rp(harga * qty)}\n"
-        s += f"Total Bayar: {rp(self.total())}\n"
-        return s
-
+    # ---------- proses input ----------
     def proses(self, teks):
         teks = teks.strip()
         self.tulis(teks + "\n")
         st = self.state
 
-        if st == "MENU":                                   # percabangan
+        if st in ("BARIS", "KOLOM"):
+            nama = "baris" if st == "BARIS" else "kolom"
+            if not teks.isdigit() or not (MIN_UKURAN <= int(teks) <= MAX_UKURAN):
+                self.tulis(f"Input tidak valid! Jumlah {nama} harus bilangan "
+                           f"bulat {MIN_UKURAN}-{MAX_UKURAN}.\n"
+                           f"Masukkan jumlah {nama} ({MIN_UKURAN}-{MAX_UKURAN}): ")
+                return
+            if st == "BARIS":
+                self.baris = int(teks)
+                self.state = "KOLOM"
+                self.tulis(f"Masukkan jumlah kolom ({MIN_UKURAN}-{MAX_UKURAN}): ")
+            else:
+                self.kolom = int(teks)
+                self.matriks = [[0] * self.kolom for _ in range(self.baris)]
+                self.i = self.j = 0
+                self.state = "ELEMEN"
+                self.minta_elemen()
+
+        elif st == "ELEMEN":
+            v = parse_angka(teks)
+            if v is None:
+                self.tulis("Input tidak valid! Masukkan angka (contoh: 10 atau 2.5).\n")
+                self.minta_elemen()
+                return
+            self.matriks[self.i][self.j] = v
+            self.j += 1
+            if self.j == self.kolom:
+                self.j = 0
+                self.i += 1
+            if self.i == self.baris:
+                self.tulis("\n" + self.tampil_matriks() + self.ringkasan())
+                self.menu()
+            else:
+                self.minta_elemen()
+
+        elif st == "MENU":                                   # percabangan
             if teks == "1":
-                self.state = "NAMA"
-                self.tulis("Nama item: ")
+                self.tulis(self.tampil_matriks())
+                self.menu()
             elif teks == "2":
-                if not self.keranjang:
-                    self.tulis("Daftar belanja masih kosong.\n")
-                else:
-                    self.tulis(self.daftar())
+                self.tulis(self.ringkasan())
                 self.menu()
             elif teks == "3":
-                if not self.keranjang:
-                    self.tulis("Belum ada item untuk dibayar.\n")
-                    self.menu()
-                else:
-                    self.tulis(self.daftar())
-                    self.state = "BAYAR"
-                    self.tulis("Uang diterima: Rp")
+                self.tulis(self.per_baris_kolom())
+                self.menu()
             elif teks == "4":
+                self.tulis(self.transpose())
+                self.menu()
+            elif teks == "5":
+                self.mulai()
+            elif teks == "6":
                 self.tulis("Terima kasih. Program selesai.\n")
                 App.get_running_app().stop()
             else:
-                self.tulis("Pilihan tidak valid! Masukkan angka 1-4.\n")
+                self.tulis("Pilihan tidak valid! Masukkan angka 1-6.\n")
                 self.menu()
 
-        elif st == "NAMA":
-            if not teks:
-                self.tulis("Nama tidak boleh kosong.\nNama item: ")
-                return
-            self.tmp = {"nama": teks}
-            self.state = "HARGA"
-            self.tulis("Harga (Rp): ")
 
-        elif st == "HARGA":
-            if not teks.isdigit() or int(teks) <= 0:
-                self.tulis("Harga harus angka > 0.\nHarga (Rp): ")
-                return
-            self.tmp["harga"] = int(teks)
-            self.state = "QTY"
-            self.tulis("Qty: ")
-
-        elif st == "QTY":
-            if not teks.isdigit() or int(teks) <= 0:
-                self.tulis("Qty harus angka > 0.\nQty: ")
-                return
-            self.keranjang.append([self.tmp["nama"], self.tmp["harga"], int(teks)])
-            self.tulis(f"Item '{self.tmp['nama']}' ditambahkan.\n")
-            self.menu()
-
-        elif st == "BAYAR":
-            if not teks.isdigit():
-                self.tulis("Masukkan angka saja.\nUang diterima: Rp")
-                return
-            bayar, tot = int(teks), self.total()
-            if bayar < tot:
-                self.tulis(f"Uang kurang {rp(tot - bayar)}.\nUang diterima: Rp")
-                return
-            self.tulis("\n===== STRUK PEMBAYARAN =====\n" + self.daftar()
-                       + f"Bayar    : {rp(bayar)}\nKembalian: {rp(bayar - tot)}\n"
-                       "============================\n")
-            self.keranjang = []                    # reset array
-            self.menu()
-
-
-class KasirApp(App):
-    title = "Kasir Terminal"
+class MatriksApp(App):
+    title = "Analisis Matriks"
 
     def build(self):
         root = BoxLayout(orientation="vertical", padding=6, spacing=6)
@@ -148,7 +192,7 @@ class KasirApp(App):
         bar.add_widget(btn)
         root.add_widget(bar)
 
-        self.kasir = Kasir(self.tulis)
+        self.logika = Analisis(self.tulis)
         Clock.schedule_once(lambda dt: setattr(self.inp, "focus", True), 0.3)
         return root
 
@@ -158,9 +202,9 @@ class KasirApp(App):
 
     def kirim(self, *_):
         teks, self.inp.text = self.inp.text, ""
-        self.kasir.proses(teks)
+        self.logika.proses(teks)
         Clock.schedule_once(lambda dt: setattr(self.inp, "focus", True), 0.1)
 
 
 if __name__ == "__main__":
-    KasirApp().run()
+    MatriksApp().run()
